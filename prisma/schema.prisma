@@ -1,0 +1,154 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Sentiment {
+  positive
+  neutral
+  negative
+  mixed
+}
+
+enum Urgency {
+  low
+  medium
+  high
+}
+
+enum ReplyStatus {
+  draft
+  needs_review
+  approved
+  copied
+  skipped
+}
+
+enum AIReplyTone {
+  professional
+  warm
+  friendly
+  luxury
+  short_direct
+}
+
+enum ActionStatus {
+  open
+  in_progress
+  done
+}
+
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  name      String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  businesses Business[]
+}
+
+model Business {
+  id          String         @id @default(cuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  industry    String
+  replyTone   AIReplyTone    @default(professional)
+  brandVoice  String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  locations   Location[]
+  reviews     Review[]
+  reports     WeeklyReport[]
+}
+
+model Location {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name       String
+  address    String?
+  city       String?
+  country    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  reviews    Review[]
+}
+
+model Review {
+  id              String       @id @default(cuid())
+  businessId      String
+  business        Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  locationId      String?
+  location        Location?    @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  customerName    String?
+  rating          Int
+  reviewText      String
+  source          String
+  sourceUrl       String?
+  reviewDate      DateTime
+  sentiment       Sentiment?
+  themes          String[]     @default([])
+  urgency         Urgency?
+  summary         String?
+  suggestedAction String?
+  replyStatus     ReplyStatus  @default(needs_review)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  aiReplies       AIReply[]
+
+  @@index([businessId, reviewDate])
+  @@index([businessId, sentiment])
+  @@index([businessId, urgency])
+}
+
+model AIReply {
+  id        String      @id @default(cuid())
+  reviewId  String
+  review    Review      @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  tone      AIReplyTone
+  draftText String
+  editedText String?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+}
+
+model WeeklyReport {
+  id                      String       @id @default(cuid())
+  businessId              String
+  business                Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  weekStart               DateTime
+  weekEnd                 DateTime
+  averageRating           Float
+  totalReviews            Int
+  positiveReviews         Int
+  negativeReviews         Int
+  neutralReviews          Int
+  topPraiseThemes         String[]     @default([])
+  topComplaintThemes      String[]     @default([])
+  urgentReviewIds         String[]     @default([])
+  repeatedIssues          String[]     @default([])
+  recommendedImprovements String[]     @default([])
+  markdown                String?
+  createdAt               DateTime     @default(now())
+  updatedAt               DateTime     @updatedAt
+  actionItems             ActionItem[]
+
+  @@index([businessId, weekStart])
+}
+
+model ActionItem {
+  id             String       @id @default(cuid())
+  weeklyReportId String
+  weeklyReport   WeeklyReport @relation(fields: [weeklyReportId], references: [id], onDelete: Cascade)
+  title          String
+  detail         String?
+  priority       Urgency       @default(medium)
+  status         ActionStatus  @default(open)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
